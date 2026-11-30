@@ -19,9 +19,13 @@ export function countAmountInCurrentPackage(medicine: IMedicine | undefined): nu
 }
 
 export interface StockForecast {
-    /** Liczba dni od dziś do ostatniego dnia, w którym zapas pozwala przyjąć dawkę. */
+    /**
+     * Liczba dni od dziś do ostatniego dnia, na który starcza zapas: dzień przed pierwszą dawką, na którą już
+     * brakuje leku (przy dawce co 14 dni i 2 tabletkach: 14 + 13 = 27). Gdy zapas pokrywa cały plan - dzień
+     * ostatniej dawki.
+     */
     days: number;
-    /** Data tego ostatniego dnia. */
+    /** Data tego dnia. */
     lastDay: Date;
     /** true, gdy zapas pokrywa cały plan dawkowania i się nie skończy. */
     coversWholePlan: boolean;
@@ -93,7 +97,9 @@ export function forecastStock(medicine: IMedicine): StockForecast | undefined {
         const due = amountDueOn(schedules, day);
         if (due === 0) continue;
         if (remaining - due < -ZERO_TOLERANCE) {
+            // Lek trzeba mieć dopiero na tę dawkę, więc zapas starcza do dnia przed nią.
             ranOut = true;
+            lastCoveredDay = day - 1;
             break;
         }
         remaining = subtractAmount(remaining, due);

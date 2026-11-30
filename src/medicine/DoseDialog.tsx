@@ -29,6 +29,14 @@ function normaliseTime(raw: string): string {
     return raw.length === 4 ? `0${raw}` : raw;
 }
 
+/** Liczba dni między dawkami: cała, co najmniej 1; puste pole i inne wartości są niedozwolone. */
+function parseDays(raw: string): number | undefined {
+    const text = raw.trim();
+    if (!/^\d+$/.test(text)) return undefined;
+    const value = parseInt(text, 10);
+    return value >= 1 ? value : undefined;
+}
+
 function applyTimeOfDay(date: Date, time: string): Date {
     const result = new Date(date.toString());
     const [hh, mm] = time.split(':');
@@ -41,6 +49,9 @@ export default function DoseDialog({ visible, initialDose, isEdit, onSave, onCan
     const [valid, setValid] = useState<boolean>(true);
     const [amountText, setAmountText] = useState<string>(formatAmount(initialDose.amount));
     const [amountValid, setAmountValid] = useState<boolean>(true);
+    // Tekst pola „Co ile dni” trzymany osobno, żeby dało się je wyczyścić i wpisać nową wartość.
+    const [daysText, setDaysText] = useState<string>(String(initialDose.numberOfDays));
+    const daysValid = parseDays(daysText) !== undefined;
 
     useEffect(() => {
         if (visible) {
@@ -48,6 +59,7 @@ export default function DoseDialog({ visible, initialDose, isEdit, onSave, onCan
             setValid(true);
             setAmountText(formatAmount(initialDose.amount));
             setAmountValid(true);
+            setDaysText(String(initialDose.numberOfDays));
         }
     }, [visible, initialDose]);
 
@@ -73,8 +85,10 @@ export default function DoseDialog({ visible, initialDose, isEdit, onSave, onCan
     };
 
     const handleNumberOfDaysChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const numberOfDays = parseFloat(e.target.value);
-        if (!isNaN(numberOfDays)) updateDraft({ numberOfDays });
+        const raw = e.target.value;
+        setDaysText(raw);
+        const numberOfDays = parseDays(raw);
+        if (numberOfDays !== undefined) updateDraft({ numberOfDays });
     };
 
     const handleStartDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -102,9 +116,12 @@ export default function DoseDialog({ visible, initialDose, isEdit, onSave, onCan
             alert(`Nieprawidłowa ${amountLabel(unit).toLowerCase()} (${AMOUNT_HINT})`);
             return;
         }
+        const numberOfDays = parseDays(daysText);
+        if (numberOfDays === undefined) return;
         const finalised: Dose = {
             ...draft,
             amount,
+            numberOfDays,
             id: draft.id || Uuid(),
             time: normaliseTime(draft.time),
             nextDoseDate: applyTimeOfDay(
@@ -141,7 +158,13 @@ export default function DoseDialog({ visible, initialDose, isEdit, onSave, onCan
                     </FormGroup>}
                     <FormGroup as={Col}>
                         <Form.Label>Co ile dni:</Form.Label>
-                        <Form.Control type="number" value={draft.numberOfDays} onChange={handleNumberOfDaysChange} />
+                        <Form.Control
+                            type="text"
+                            inputMode="numeric"
+                            value={daysText}
+                            isInvalid={!daysValid}
+                            onChange={handleNumberOfDaysChange}
+                        />
                     </FormGroup>
                 </Row>
                 <Row>
@@ -156,7 +179,7 @@ export default function DoseDialog({ visible, initialDose, isEdit, onSave, onCan
                 </Row>
                 <Row className="text-end">
                     <Col>
-                        <Button onClick={handleSubmit} variant="primary" type="submit" className="mt-3" disabled={!valid || !amountValid}>
+                        <Button onClick={handleSubmit} variant="primary" type="submit" className="mt-3" disabled={!valid || !amountValid || !daysValid}>
                             {isEdit ? 'Zapisz dawkę' : 'Dodaj dawkę'}
                         </Button>
                         <Button className="mt-3 ms-2" variant="secondary" onClick={onCancel}>Anuluj</Button>

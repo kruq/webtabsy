@@ -5,11 +5,12 @@ import Form from 'react-bootstrap/Form';
 import Row from 'react-bootstrap/Row';
 import { useUnits } from '../app/UnitsContext';
 import Unit from '../models/Unit';
-import EditableField from './EditableField';
 
 interface UnitFieldProps {
     unit: Unit;
     onChange: (unitId: string) => void;
+    /** id pola wyboru - do powiązania z etykietą w oknie edycji leku. */
+    id?: string;
 }
 
 const NEW_UNIT = '__new__';
@@ -32,10 +33,12 @@ const FIELDS: { key: keyof UnitForm; label: string; placeholder: string }[] = [
     { key: 'abbreviation', label: 'Skrót', placeholder: 'np. kaps.' },
 ];
 
-/** Jednostka leku: wybór ze wspólnej listy albo dodanie nowej (pięć form nazwy). */
-export default function UnitField({ unit, onChange }: UnitFieldProps) {
+/**
+ * Jednostka leku (pole okna edycji leku): wybór ze wspólnej listy albo dodanie nowej (pięć form nazwy).
+ * Nowa jednostka trafia od razu na wspólną listę; lek dostaje ją dopiero przy zapisie okna.
+ */
+export default function UnitField({ unit, onChange, id }: UnitFieldProps) {
     const { units, addUnit } = useUnits();
-    const [editing, setEditing] = useState(false);
     const [adding, setAdding] = useState(false);
     const [form, setForm] = useState<UnitForm>(EMPTY_FORM);
     const [saving, setSaving] = useState(false);
@@ -50,7 +53,6 @@ export default function UnitField({ unit, onChange }: UnitFieldProps) {
             return;
         }
         onChange(value);
-        setEditing(false);
     };
 
     const handleAdd = async () => {
@@ -66,7 +68,6 @@ export default function UnitField({ unit, onChange }: UnitFieldProps) {
             });
             onChange(created.id);
             setAdding(false);
-            setEditing(false);
         } catch (e) {
             console.error(e);
             alert('Nie udało się dodać jednostki');
@@ -76,16 +77,7 @@ export default function UnitField({ unit, onChange }: UnitFieldProps) {
     };
 
     return (
-        <EditableField
-            label="Jednostka"
-            isEditing={editing}
-            onStartEdit={() => setEditing(true)}
-            onStopEdit={() => {
-                setEditing(false);
-                setAdding(false);
-            }}
-            display={`${unit.nominativeSingular} (${unit.abbreviation})`}
-        >
+        <>
             {adding ? (
                 <div className="border rounded p-2">
                     <div className="mb-2"><small className="text-accent">Nowa jednostka</small></div>
@@ -109,13 +101,13 @@ export default function UnitField({ unit, onChange }: UnitFieldProps) {
                     </div>
                 </div>
             ) : (
-                <Form.Select value={unit.id} onChange={e => handleChoice(e.target.value)}>
+                <Form.Select id={id} value={unit.id} onChange={e => handleChoice(e.target.value)}>
                     {sorted.map(u => (
                         <option key={u.id} value={u.id}>{u.nominativeSingular} ({u.abbreviation})</option>
                     ))}
                     <option value={NEW_UNIT}>+ Dodaj nową…</option>
                 </Form.Select>
             )}
-        </EditableField>
+        </>
     );
 }

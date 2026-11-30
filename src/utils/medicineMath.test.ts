@@ -59,10 +59,18 @@ describe('forecastStock', () => {
     });
 
     it('respects the interval between doses', () => {
-        // 1 tab. co 3 dni: 30 tabletek wystarcza na 30 dawek, czyli 87 dni.
+        // 1 tab. co 3 dni: 30 tabletek wystarcza na 30 dawek (ostatnia w dniu 87); 31. dawka w dniu 90, więc do dnia 89.
         const result = forecastStock(medicine(30, [dose({ numberOfDays: 3 })]));
 
-        expect(result?.days).toBe(87);
+        expect(result?.days).toBe(89);
+    });
+
+    it('lasts until the day before the first dose that cannot be taken', () => {
+        // 2 tabletki co 14 dni: dziś i za 14 dni; na dawkę za 28 dni już brakuje - lek trzeba kupić na dzień 27.
+        const result = forecastStock(medicine(2, [dose({ numberOfDays: 14 })]));
+
+        expect(result?.days).toBe(27);
+        expect(offsetOf(result!.lastDay)).toBe(27);
     });
 
     it('ignores a dose that has not started yet', () => {

@@ -147,10 +147,8 @@ describe('MedicineCard without quantity control', () => {
     });
 });
 
-describe('MedicineCard rename', () => {
-    it('does not save the name of another medicine and lists similar ones', () => {
-        jest.useFakeTimers();
-        const updateMedicine = jest.fn(async () => undefined);
+describe('MedicineCard properties dialog', () => {
+    function openDialog(updateMedicine: jest.Mock) {
         const others = [
             { id: 'other', name: 'Metformina XR', meal: '', description: '', count: 0, isVisible: true, hideWhenEmpty: false, doses: [], purchases: [] },
         ];
@@ -161,16 +159,36 @@ describe('MedicineCard rename', () => {
                 tabletsOnPrescriptions={0} allMedicines={others}
             />,
         );
-        fireEvent.click(screen.getAllByRole('button')[1]);
-        const input = screen.getByDisplayValue('Metformina');
+        fireEvent.click(screen.getByRole('button', { name: 'Edytuj' }));
+    }
 
-        fireEvent.change(input, { target: { value: 'Metformina X' } });
-        fireEvent.change(input, { target: { value: 'metformina xr ' } });
-        jest.runAllTimers();
+    it('does not save the name of another medicine and lists similar ones', () => {
+        const updateMedicine = jest.fn(async () => undefined);
+        openDialog(updateMedicine);
+
+        fireEvent.change(screen.getByLabelText('Nazwa leku:'), { target: { value: 'metformina xr ' } });
 
         expect(screen.getByText('Lek o tej nazwie już istnieje')).toBeInTheDocument();
         expect(screen.getByText('Metformina XR')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Zapisz' })).toBeDisabled();
         expect(updateMedicine).not.toHaveBeenCalled();
-        jest.useRealTimers();
+    });
+
+    it('saves nothing while editing and everything together on Zapisz', async () => {
+        const updateMedicine = jest.fn(async () => undefined);
+        openDialog(updateMedicine);
+
+        fireEvent.change(screen.getByLabelText('Nazwa leku:'), { target: { value: 'Metformina 500' } });
+        fireEvent.change(screen.getByLabelText('Ilość tabletek:'), { target: { value: '12 1/2' } });
+        fireEvent.change(screen.getByLabelText('Opis:'), { target: { value: 'linia 1\nlinia 2' } });
+        fireEvent.click(screen.getByLabelText('Wymaga recepty'));
+        expect(updateMedicine).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Zapisz' }));
+
+        await waitFor(() => expect(updateMedicine).toHaveBeenCalledTimes(1));
+        expect(updateMedicine).toHaveBeenCalledWith('med-1', expect.objectContaining({
+            name: 'Metformina 500', count: 12.5, description: 'linia 1\nlinia 2', noPrescriptionNeeded: true,
+        }));
     });
 });

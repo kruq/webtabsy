@@ -236,6 +236,16 @@ dialog.schedule-time-dialog {
   max-width: calc(100vw - 2rem);
 }
 
+/* Okno edycji leku jest wyższe niż pozostałe: zaczyna się od góry ekranu i przewija, gdy się nie mieści
+   (domyślnie dialog stoi dolną krawędzią na 40vh od dołu, więc wysoki wychodziłby poza ekran). */
+dialog.medicine-dialog {
+  top: 5vh;
+  bottom: auto;
+  max-height: 90vh;
+  overflow-y: auto;
+  max-width: calc(100vw - 2rem);
+}
+
 /* Dolne menu: na telefonie same ikony; od tabletu (768px) do 991px we wszystkich zakładkach ikona nad napisem
    (6 zakładek z napisami obok ikon nie mieści się w 768px); od 992px ikona i napis w jednej linii.
    Selektor .nav-link.bottom-nav-link: App.css ładuje się przed Bootstrapem, więc samo .bottom-nav-link

@@ -24,8 +24,7 @@ function renderField(onChange: jest.Mock) {
             <UnitField unit={DEFAULT_UNIT} onChange={onChange} />
         </UnitsProvider>,
     );
-    expect(screen.getByText('tabletka (tab.)')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByRole('combobox')).toBeInTheDocument();
 }
 
 afterEach(() => jest.resetAllMocks());

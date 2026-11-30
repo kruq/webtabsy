@@ -4,34 +4,29 @@ import Button from 'react-bootstrap/Button';
 import Card from 'react-bootstrap/Card';
 import Col from 'react-bootstrap/Col';
 import Collapse from 'react-bootstrap/Collapse';
-import Form from 'react-bootstrap/Form';
 import FormCheck from 'react-bootstrap/FormCheck';
 import Row from 'react-bootstrap/Row';
 import { v4 as Uuid } from 'uuid';
-import { DEBOUNCE_TIMEOUT_MS, LOW_STOCK_THRESHOLD } from '../constants';
+import { LOW_STOCK_THRESHOLD } from '../constants';
 import { buildUnscheduledDoseLogEntry, withSavedDose } from '../app/doseActions';
-import { useDebouncedCallback } from '../hooks/useDebouncedCallback';
 import Dose from '../models/Dose';
 import IMedicine from '../models/IMedicine';
 import IPurchase from '../models/IPurchase';
 import { tryAddDoseLogEntry } from '../services/doseLog.service';
 import { getDateText, getDaysText } from '../text.helpers';
 import { formatDate } from '../utils/dateFormat';
-import { AMOUNT_HINT, formatAmount, formatAmountForDisplay, parseAmount, subtractAmount } from '../utils/fraction';
+import { formatAmountForDisplay, subtractAmount } from '../utils/fraction';
 import { countAmountInCurrentPackage, forecastStock, StockForecast } from '../utils/medicineMath';
 import { medicineCardElementId } from '../utils/scrollToMedicine';
 import DoseDialog from './DoseDialog';
 import DoseList from './DoseList';
-import EditableField from './EditableField';
+import MedicineDialog, { MedicineProperties } from './MedicineDialog';
 import PurchaseDialog, { NewPurchase } from './PurchaseDialog';
 import PurchaseList from './PurchaseList';
 import TakeDoseDialog from './TakeDoseDialog';
 import { useUnits } from '../app/UnitsContext';
 import { amountLabel, amountWithUnit, capitalize } from '../utils/units';
-import UnitField from './UnitField';
 import { newPurchase as newPurchaseRecord } from '../utils/purchases';
-import MedicineNameHints from './MedicineNameHints';
-import { isMedicineNameTaken } from '../utils/medicineNames';
 
 export interface IMedicineProps extends IMedicine {
     idOfMedicineDetails: string;
@@ -80,18 +75,9 @@ export default function MedicineCard(props: IMedicineProps) {
     const ignoreQuantity = Boolean(props.ignoreQuantity);
     const lastPurchase: IPurchase | undefined = props.purchases?.[props.purchases.length - 1];
 
-    const [name, setName] = useState(props.name);
     const [count, setCount] = useState<number | undefined>(props.count);
-    const [countText, setCountText] = useState<string>(formatAmount(props.count));
-    const [countValid, setCountValid] = useState<boolean>(true);
-    const [meal, setMeal] = useState(props.meal);
-    const [description, setDescription] = useState(props.description);
-
-    const [editingName, setEditingName] = useState(false);
-    const [editingCount, setEditingCount] = useState(false);
     const unit = useUnits().unitById(props.unitId);
-    const [editingMeal, setEditingMeal] = useState(false);
-    const [editingDescription, setEditingDescription] = useState(false);
+    const [medicineDialogOpen, setMedicineDialogOpen] = useState(false);
 
     const [doseDialogOpen, setDoseDialogOpen] = useState(false);
     const [doseUnderEdit, setDoseUnderEdit] = useState<Dose>(newDoseTemplate());
@@ -99,92 +85,22 @@ export default function MedicineCard(props: IMedicineProps) {
     const [takeDoseDialogOpen, setTakeDoseDialogOpen] = useState(false);
     const [purchasesExpanded, setPurchasesExpanded] = useState(false);
 
-    useEffect(() => {
-        setCount(props.count);
-        setCountText(formatAmount(props.count));
-        setCountValid(true);
-    }, [props.count]);
-    useEffect(() => { setName(props.name); }, [props.name]);
-    useEffect(() => { setMeal(props.meal); }, [props.meal]);
-    useEffect(() => { setDescription(props.description); }, [props.description]);
-
-    const debouncedUpdate = useDebouncedCallback(
-        (params: Partial<IMedicine>, onComplete?: () => void) => {
-            props.updateMedicine(props.id, params);
-            onComplete?.();
-        },
-        DEBOUNCE_TIMEOUT_MS,
-    );
-
-    const nameTaken = isMedicineNameTaken(name, props.allMedicines, props.id);
-
-    const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = e.target.value;
-        setName(value);
-        // Nazwy innego leku nie zapisujemy; porzucamy też zapis wcześniej wpisanego fragmentu.
-        if (isMedicineNameTaken(value, props.allMedicines, props.id)) {
-            debouncedUpdate.cancel();
-            return;
-        }
-        debouncedUpdate({ name: value }, () => setEditingName(false));
-    };
-
-    const stopEditingName = () => {
-        // Zajęta nazwa nie została zapisana - wracamy do zapisanej.
-        if (nameTaken) setName(props.name);
-        setEditingName(false);
-    };
-
-    const handleCountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const raw = e.target.value;
-        setCountText(raw);
-        const value = parseAmount(raw);
-        setCountValid(value !== undefined);
-        // Przy niepoprawnym wpisie zachowujemy ostatnią prawidłową wartość zamiast jej czyścić.
-        if (value !== undefined) {
-            setCount(value);
-            debouncedUpdate({ count: value }, () => setEditingCount(false));
-        }
-    };
-
-    const handleMealChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = e.target.value;
-        setMeal(value);
-        debouncedUpdate({ meal: value }, () => setEditingMeal(false));
-    };
-
-    const handleDescriptionChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = e.target.value;
-        setDescription(value);
-        debouncedUpdate({ description: value }, () => setEditingDescription(false));
-    };
+    useEffect(() => { setCount(props.count); }, [props.count]);
 
     const handleVisibilityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         props.updateMedicine(props.id, { isVisible: e.target.checked });
     };
 
-    const handleAsNeededChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        props.updateMedicine(props.id, { asNeeded: e.target.checked });
+    const openMedicineDialog = () => {
+        setDoseDialogOpen(false);
+        setPurchaseDialogOpen(false);
+        setTakeDoseDialogOpen(false);
+        setMedicineDialogOpen(true);
     };
 
-    const handleIgnoreQuantityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        props.updateMedicine(props.id, { ignoreQuantity: e.target.checked });
-    };
-
-    const handleRunningOutChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        props.updateMedicine(props.id, { runningOut: e.target.checked });
-    };
-
-    const handleLowStockWarningChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        props.updateMedicine(props.id, { noLowStockWarning: !e.target.checked });
-    };
-
-    const handlePrescriptionNeededChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        props.updateMedicine(props.id, { noPrescriptionNeeded: !e.target.checked });
-    };
-
-    const handleHideWhenEmptyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        props.updateMedicine(props.id, { hideWhenEmpty: e.target.checked });
+    const handleSaveProperties = async (properties: MedicineProperties) => {
+        await props.updateMedicine(props.id, properties);
+        setMedicineDialogOpen(false);
     };
 
     const handleRemoveMedicine = () => {
@@ -194,6 +110,7 @@ export default function MedicineCard(props: IMedicineProps) {
     };
 
     const openDoseDialogForNew = () => {
+        setMedicineDialogOpen(false);
         setDoseUnderEdit(newDoseTemplate());
         setPurchaseDialogOpen(false);
         setTakeDoseDialogOpen(false);
@@ -202,6 +119,7 @@ export default function MedicineCard(props: IMedicineProps) {
 
     const openDoseDialogForEdit = (dose: Dose) => {
         setDoseUnderEdit(dose);
+        setMedicineDialogOpen(false);
         setPurchaseDialogOpen(false);
         setTakeDoseDialogOpen(false);
         setDoseDialogOpen(true);
@@ -232,7 +150,6 @@ export default function MedicineCard(props: IMedicineProps) {
         ];
         const newCount = (count ?? 0) + (ignoreQuantity ? 0 : packages * packageSize);
         setCount(newCount);
-        setCountText(formatAmount(newCount));
         // Zakup zdejmuje ręczne „Kończy się”.
         await props.updateMedicine(props.id, { purchases: newPurchases, count: newCount, doses: newDoses, runningOut: false });
         setPurchaseDialogOpen(false);
@@ -246,6 +163,7 @@ export default function MedicineCard(props: IMedicineProps) {
     };
 
     const openTakeDoseDialog = () => {
+        setMedicineDialogOpen(false);
         setDoseDialogOpen(false);
         setPurchaseDialogOpen(false);
         setTakeDoseDialogOpen(true);
@@ -255,7 +173,6 @@ export default function MedicineCard(props: IMedicineProps) {
         if (!count) return;
         const newValue = subtractAmount(count, amount);
         setCount(newValue);
-        setCountText(formatAmount(newValue));
         setTakeDoseDialogOpen(false);
         const takenAt = new Date();
         await props.updateMedicine(props.id, { count: newValue });
@@ -325,144 +242,21 @@ export default function MedicineCard(props: IMedicineProps) {
 
                 {isOpen && (
                     <div data-no-toggle className="medicine-card-details">
+                        {/* Właściwości leku edytowane w oknie i zapisywane razem po „Zapisz”. */}
                         <Row className="mt-3 mb-1">
                             <Col className="text-accent" xs="auto">Ustawienia</Col>
+                            <Col className="text-end">
+                                <Button onClick={openMedicineDialog} variant="link">Edytuj</Button>
+                            </Col>
                         </Row>
 
-                        <EditableField
-                            label="Nazwa leku"
-                            isEditing={editingName}
-                            onStartEdit={() => setEditingName(true)}
-                            onStopEdit={stopEditingName}
-                            display={name}
-                        >
-                            <>
-                                <Form.Control type="text" value={name} isInvalid={nameTaken} onChange={handleNameChange} />
-                                <MedicineNameHints name={name} medicines={props.allMedicines} exceptId={props.id} />
-                            </>
-                        </EditableField>
-
-                        {!ignoreQuantity && <EditableField
-                            label={amountLabel(unit)}
-                            isEditing={editingCount}
-                            onStartEdit={() => setEditingCount(true)}
-                            onStopEdit={() => setEditingCount(false)}
-                            display={formatAmountForDisplay(count)}
-                        >
-                            <>
-                                <Form.Control
-                                    type="text"
-                                    inputMode="text"
-                                    value={countText}
-                                    isInvalid={!countValid}
-                                    onChange={handleCountChange}
-                                />
-                                <Form.Text className="text-secondary">{AMOUNT_HINT}</Form.Text>
-                            </>
-                        </EditableField>}
-
-                        {!ignoreQuantity && <UnitField unit={unit} onChange={unitId => props.updateMedicine(props.id, { unitId })} />}
-
-                        <EditableField
-                            label="Przyjmowanie z posiłkiem"
-                            isEditing={editingMeal}
-                            onStartEdit={() => setEditingMeal(true)}
-                            onStopEdit={() => setEditingMeal(false)}
-                            display={meal ? meal : <span className="text-secondary">Brak informacji</span>}
-                        >
-                            <Form.Control type="text" value={meal} placeholder="Przyjmowanie z posiłkiem" onChange={handleMealChange} />
-                        </EditableField>
-
-                        <EditableField
-                            label="Opis"
-                            isEditing={editingDescription}
-                            onStartEdit={() => setEditingDescription(true)}
-                            onStopEdit={() => setEditingDescription(false)}
-                            display={description}
-                        >
-                            <Form.Control type="text" value={description} placeholder="Opis" onChange={handleDescriptionChange} />
-                        </EditableField>
-
-                        <Form.Group className="mb-3">
-                            {!ignoreQuantity && (
-                                <Row>
-                                    <Col>
-                                        <FormCheck
-                                            type="switch"
-                                            id={`dose-hidden-when-empty-${props.id}`}
-                                            label="Ukryj jeśli brakuje leku"
-                                            checked={props.hideWhenEmpty}
-                                            onChange={handleHideWhenEmptyChange}
-                                        />
-                                    </Col>
-                                </Row>
-                            )}
-                            {/* „Lek doraźny” i „Ignoruj kontrolę ilości” wykluczają się - włączony wyszarza drugi. */}
-                            <Row>
-                                <Col>
-                                    <FormCheck
-                                        type="switch"
-                                        id={`medicine-as-needed-${props.id}`}
-                                        label="Lek doraźny"
-                                        checked={Boolean(props.asNeeded)}
-                                        disabled={ignoreQuantity}
-                                        onChange={handleAsNeededChange}
-                                    />
-                                </Col>
-                            </Row>
-                            <Row>
-                                <Col>
-                                    <FormCheck
-                                        type="switch"
-                                        id={`medicine-ignore-quantity-${props.id}`}
-                                        label="Ignoruj kontrolę ilości"
-                                        checked={ignoreQuantity}
-                                        disabled={Boolean(props.asNeeded)}
-                                        onChange={handleIgnoreQuantityChange}
-                                    />
-                                </Col>
-                            </Row>
-                            {/* Lek doraźny trafia do „Kończących się leków”, gdy zostanie mniej niż 7 sztuk - chyba że to wyłączono. */}
-                            {props.asNeeded && (
-                                <Row>
-                                    <Col>
-                                        <FormCheck
-                                            type="switch"
-                                            id={`medicine-low-stock-warning-${props.id}`}
-                                            label="Ostrzegaj o kończącym się leku"
-                                            checked={!props.noLowStockWarning}
-                                            onChange={handleLowStockWarningChange}
-                                        />
-                                    </Col>
-                                </Row>
-                            )}
-                            {/* Bez kontroli ilości aplikacja nie wie, kiedy lek się kończy - oznacza się to ręcznie; zakup zdejmuje. */}
-                            {ignoreQuantity && (
-                                <Row>
-                                    <Col>
-                                        <FormCheck
-                                            type="switch"
-                                            id={`medicine-running-out-${props.id}`}
-                                            label="Kończy się"
-                                            checked={Boolean(props.runningOut)}
-                                            onChange={handleRunningOutChange}
-                                        />
-                                    </Col>
-                                </Row>
-                            )}
-                            {/* Lek bez recepty nie dostaje „brak recepty” w panelu kończących się leków. */}
-                            <Row>
-                                <Col>
-                                    <FormCheck
-                                        type="switch"
-                                        id={`medicine-prescription-needed-${props.id}`}
-                                        label="Wymaga recepty"
-                                        checked={!props.noPrescriptionNeeded}
-                                        onChange={handlePrescriptionNeededChange}
-                                    />
-                                </Col>
-                            </Row>
-                        </Form.Group>
+                        <MedicineDialog
+                            visible={medicineDialogOpen}
+                            medicine={props}
+                            allMedicines={props.allMedicines}
+                            onSave={handleSaveProperties}
+                            onCancel={() => setMedicineDialogOpen(false)}
+                        />
 
                         <Row className="mt-4">
                             <Col className="text-accent" xs="auto">Dawkowanie</Col>
@@ -504,7 +298,7 @@ export default function MedicineCard(props: IMedicineProps) {
                             </Col>
                             <Col className="text-end">
                                 <Button
-                                    onClick={() => { setPurchaseDialogOpen(true); setDoseDialogOpen(false); }}
+                                    onClick={() => { setPurchaseDialogOpen(true); setDoseDialogOpen(false); setMedicineDialogOpen(false); }}
                                     variant="link"
                                 >
                                     Dodaj
