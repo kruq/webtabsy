@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import IMedicine from '../models/IMedicine';
 import { fetchMedicines } from '../services/medicine.service';
 import { findOverdueDoses } from '../services/overdueDoses.service';
+import { fetchDueMeasurements } from '../services/measurement.service';
 import { useMedicines } from './useMedicines';
 
 jest.mock('../services/medicine.service', () => ({
@@ -12,6 +13,8 @@ jest.mock('../services/medicine.service', () => ({
     newMedicine: jest.fn(),
 }));
 jest.mock('../services/overdueDoses.service', () => ({ findOverdueDoses: jest.fn() }));
+// Pomiary nie są tu testowane - zawsze pusta lista zaplanowanych.
+jest.mock('../services/measurement.service', () => ({ fetchDueMeasurements: jest.fn() }));
 
 const fetchMedicinesMock = fetchMedicines as jest.Mock;
 const findOverdueDosesMock = findOverdueDoses as jest.Mock;
@@ -31,6 +34,7 @@ function deferred<T>() {
 beforeEach(() => {
     jest.resetAllMocks();
     findOverdueDosesMock.mockResolvedValue([]);
+    (fetchDueMeasurements as jest.Mock).mockResolvedValue([]);
 });
 
 describe('useMedicines refresh during writes', () => {

@@ -52,9 +52,10 @@ export function applyDoseAction(
     const updatedGroups = overdueGroups
         .map(g => {
             if (g !== group) return g;
-            return new OverdueDoseGroup({ time: g.date, doses: g.doses.filter(d => d !== dose) });
+            return new OverdueDoseGroup({ time: g.date, doses: g.doses.filter(d => d !== dose), measurements: g.measurements });
         })
-        .filter(g => g.doses.length > 0);
+        // Grupa zostaje, dopóki ma dawki albo pomiary z tej godziny.
+        .filter(g => g.doses.length > 0 || g.measurements.length > 0);
 
     return { medicines: updatedMedicines, overdueGroups: updatedGroups, medicineToPersist: updatedMedicine };
 }

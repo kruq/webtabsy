@@ -49,7 +49,7 @@ test('opens the app with the user name, logout and the admin tab', async () => {
     render(<App />);
     expect(await screen.findByRole('button', { name: 'Wyloguj' })).toBeInTheDocument();
     expect(screen.getByText(/Jan/)).toBeInTheDocument();
-    expect(screen.getByText('Użytkownicy')).toBeInTheDocument();
+    expect(screen.getByText('Ustawienia')).toBeInTheDocument();
 });
 
 test('hides the admin tab from other users', async () => {
@@ -57,7 +57,7 @@ test('hides the admin tab from other users', async () => {
     mockApi({ ...ADMIN, isAdmin: false });
     render(<App />);
     expect(await screen.findByRole('button', { name: 'Wyloguj' })).toBeInTheDocument();
-    expect(screen.queryByText('Użytkownicy')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ustawienia')).not.toBeInTheDocument();
 });
 
 test('lets the user change their own name from the header', async () => {
@@ -118,5 +118,6 @@ test('clicking a medicine on Status opens its expanded card on the medicine list
 
     await waitFor(() => expect(screen.getByRole('tab', { name: /Lista leków/ })).toHaveClass('active'));
     // Rozwinięta karta leku pokazuje sekcję ustawień.
-    expect(screen.getByText('Ustawienia')).toBeInTheDocument();
+    // Rozwinięta karta: sekcja ustawień z „Edytuj” („Ustawienia” to też nazwa zakładki administratora).
+    expect(screen.getByRole('button', { name: 'Edytuj' })).toBeInTheDocument();
 });

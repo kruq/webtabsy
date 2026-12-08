@@ -10,6 +10,10 @@ import { BsCalendarX } from 'react-icons/bs';
 import { useDebouncedCallback } from '../hooks/useDebouncedCallback';
 import DoseLogEntry from '../models/DoseLogEntry';
 import { fetchDoseLog } from '../services/doseLog.service';
+import { fetchMeasurementEntries } from '../services/measurement.service';
+import { MeasurementEntry } from '../models/Measurement';
+import { formatMeasurementValues, valueNamesHint } from '../utils/measurements';
+import { useMeasurementDefinitions } from './MeasurementDefinitionsContext';
 import { formatYmd } from '../utils/dateFormat';
 import { useUnits } from './UnitsContext';
 import { nameWithAmount } from '../utils/units';
@@ -22,10 +26,20 @@ const MAX_MONTHS = 120;
 
 const DAY_HEADER_OPTIONS: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
 
-interface DayGroup {
+/** Wpis pomiaru w historii, ułożony między dawkami według chwili pomiaru. */
+interface MeasurementLogItem {
+    kind: 'measurement';
+    id: string;
+    scheduledAt: Date;
+    entry: MeasurementEntry;
+}
+
+type LogItem = DoseLogEntry | MeasurementLogItem;
+
+interface DayGroup<T> {
     key: string;
     date: Date;
-    entries: DoseLogEntry[];
+    entries: T[];
 }
 
 function parseMonths(text: string): number | undefined {
@@ -34,10 +48,10 @@ function parseMonths(text: string): number | undefined {
     return value >= 1 && value <= MAX_MONTHS ? value : undefined;
 }
 
-/** Grupuje wpisy po lokalnym dniu zaplanowanej dawki, zachowując kolejność od najnowszego. */
-export function groupByDay(entries: DoseLogEntry[]): DayGroup[] {
+/** Grupuje wpisy po lokalnym dniu zaplanowanej dawki (pomiaru), zachowując kolejność od najnowszego. */
+export function groupByDay<T extends { scheduledAt: Date }>(entries: T[]): DayGroup<T>[] {
     const sorted = [...entries].sort((a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime());
-    const groups: DayGroup[] = [];
+    const groups: DayGroup<T>[] = [];
     for (const entry of sorted) {
         const key = formatYmd(entry.scheduledAt) as string;
         const last = groups[groups.length - 1];
@@ -55,10 +69,26 @@ function ActionBadge({ entry }: { entry: DoseLogEntry }) {
     return <Badge bg="success">Wzięto</Badge>;
 }
 
+function MeasurementRow({ item }: { item: MeasurementLogItem }) {
+    const { definitionById } = useMeasurementDefinitions();
+    const definition = definitionById(item.entry.definitionId);
+    return (
+        <Row className="align-items-center">
+            <Col xs="auto">{moment(item.scheduledAt).format('HH:mm')}</Col>
+            <Col className="p-0 text-truncate" style={{ minWidth: 0 }} title={definition ? valueNamesHint(definition) : undefined}>
+                <strong>
+                    {definition ? `${definition.name} ${formatMeasurementValues(definition, item.entry.values)}` : 'Pomiar usunięty'}
+                </strong>
+            </Col>
+            <Col xs="auto"><Badge bg="info">Pomiar</Badge></Col>
+        </Row>
+    );
+}
+
 export default function DoseLogView() {
     const { unitOfMedicine } = useUnits();
     const [monthsText, setMonthsText] = useState(String(DEFAULT_MONTHS));
-    const [entries, setEntries] = useState<DoseLogEntry[]>([]);
+    const [entries, setEntries] = useState<LogItem[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(false);
     // Odpowiedź na starsze zapytanie nie może nadpisać wyniku nowszego.
@@ -69,8 +99,19 @@ export default function DoseLogView() {
         setLoading(true);
         setError(false);
         try {
-            const result = await fetchDoseLog(months);
-            if (request === latestRequest.current) setEntries(result);
+            // Bez wpisów pomiarów (błąd albo starsze API) historia dawek nadal się pokazuje.
+            const [doses, measurements] = await Promise.all([
+                fetchDoseLog(months),
+                fetchMeasurementEntries(months).catch(e => {
+                    console.error('Nie udało się pobrać wpisów pomiarów', e);
+                    return [];
+                }),
+            ]);
+            const items: LogItem[] = [
+                ...doses,
+                ...measurements.map(entry => ({ kind: 'measurement' as const, id: entry.id, scheduledAt: entry.measuredAt, entry })),
+            ];
+            if (request === latestRequest.current) setEntries(items);
         } catch (e) {
             console.error(e);
             if (request === latestRequest.current) setError(true);
@@ -127,7 +168,11 @@ export default function DoseLogView() {
                     <strong className="text-secondary">
                         <small>{group.date.toLocaleDateString('pl-PL', DAY_HEADER_OPTIONS)}</small>
                     </strong>
-                    {group.entries.map(entry => (
+                    {group.entries.map(entry => 'kind' in entry ? (
+                        <Card key={entry.id} className="my-1">
+                            <Card.Body className="py-2"><MeasurementRow item={entry} /></Card.Body>
+                        </Card>
+                    ) : (
                         <Card key={entry.id} className="my-1">
                             <Card.Body className="py-2">
                                 <Row className="align-items-center">

@@ -8,7 +8,7 @@ import { medicineFromDTO, overdueDoseGroupFromDTO } from './mappers';
 
 const API_URL = API_HOST + '/overdueDoses';
 
-function timezoneOffsetHours(): number {
+export function timezoneOffsetHours(): number {
     return (new Date()).getTimezoneOffset() / 60;
 }
 

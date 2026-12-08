@@ -21,7 +21,18 @@ interface DoseDialogProps {
     unit?: Unit;
     /** Lek z „Ignoruj kontrolę ilości” - bez pola ilości (dawka zachowuje dotychczasową ilość, nieużywaną). */
     withoutQuantity?: boolean;
+    /** Napisy okna - domyślnie dla dawki; harmonogram pomiaru używa własnych. */
+    labels?: DoseDialogLabels;
 }
+
+export interface DoseDialogLabels {
+    newTitle: string;
+    editTitle: string;
+    add: string;
+    save: string;
+}
+
+const DOSE_LABELS: DoseDialogLabels = { newTitle: 'Nowa dawka', editTitle: 'Edycja dawki', add: 'Dodaj dawkę', save: 'Zapisz dawkę' };
 
 const TIME_PATTERN = /^\d?:?\d:?\d\d$/;
 
@@ -44,7 +55,7 @@ function applyTimeOfDay(date: Date, time: string): Date {
     return result;
 }
 
-export default function DoseDialog({ visible, initialDose, isEdit, onSave, onCancel, unit = DEFAULT_UNIT, withoutQuantity = false }: DoseDialogProps) {
+export default function DoseDialog({ visible, initialDose, isEdit, onSave, onCancel, unit = DEFAULT_UNIT, withoutQuantity = false, labels = DOSE_LABELS }: DoseDialogProps) {
     const [draft, setDraft] = useState<Dose>(initialDose);
     const [valid, setValid] = useState<boolean>(true);
     const [amountText, setAmountText] = useState<string>(formatAmount(initialDose.amount));
@@ -136,7 +147,7 @@ export default function DoseDialog({ visible, initialDose, isEdit, onSave, onCan
         <dialog open={visible}>
             <Row>
                 <Col>
-                    <strong>{isEdit ? 'Edycja dawki' : 'Nowa dawka'}</strong>
+                    <strong>{isEdit ? labels.editTitle : labels.newTitle}</strong>
                 </Col>
             </Row>
             <Form>
@@ -180,7 +191,7 @@ export default function DoseDialog({ visible, initialDose, isEdit, onSave, onCan
                 <Row className="text-end">
                     <Col>
                         <Button onClick={handleSubmit} variant="primary" type="submit" className="mt-3" disabled={!valid || !amountValid || !daysValid}>
-                            {isEdit ? 'Zapisz dawkę' : 'Dodaj dawkę'}
+                            {isEdit ? labels.save : labels.add}
                         </Button>
                         <Button className="mt-3 ms-2" variant="secondary" onClick={onCancel}>Anuluj</Button>
                     </Col>

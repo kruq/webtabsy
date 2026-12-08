@@ -42,6 +42,12 @@ import { subtractAmount } from './utils/fraction';
 import { prescriptionEntries, tabletsOnPrescriptions, upcomingPurchaseDeadlines } from './utils/prescriptionStatus';
 import { scrollToMedicineCard } from './utils/scrollToMedicine';
 import { UnitsProvider } from './app/UnitsContext';
+import { MeasurementDefinitionsProvider } from './app/MeasurementDefinitionsContext';
+import AddMeasurementPanel from './measurement/AddMeasurementPanel';
+import MeasurementDefinitionsAdmin from './measurement/MeasurementDefinitionsAdmin';
+import MeasurementsView from './measurement/MeasurementsView';
+import { DueMeasurement, MeasurementDefinition, MeasurementValue } from './models/Measurement';
+import { addMeasurementEntry } from './services/measurement.service';
 
 const STATUS_TAB = 'missingDoses';
 const MEDICINES_TAB = 'medicines';
@@ -173,6 +179,28 @@ function MainApp({ user, viewedUserId, onLogout, onUserChanged, onSwitchUser, on
         await saveMedicine(medicineId, { doses: withSavedDose(medicine.doses, dose) });
     };
 
+    /** Wpis z karty pomiaru na Status: karta znika od razu, API przesuwa jej harmonogram. */
+    const saveDueMeasurement = async (measurement: DueMeasurement, values: MeasurementValue[], measuredAt: Date) => {
+        measurement.disabled = true;
+        setOverdueGroups(overdueGroups
+            .map(g => new OverdueDoseGroup({ time: g.date, doses: g.doses, measurements: g.measurements.filter(m => m !== measurement) }))
+            .filter(g => g.doses.length > 0 || g.measurements.length > 0));
+        try {
+            await trackWrite(() => addMeasurementEntry(measurement.definitionId, values, measuredAt, measurement.slotId));
+        } catch (e) {
+            reportError(e);
+        }
+    };
+
+    /** „Dodaj pomiar”: API zalicza najbliższy zaplanowany na dziś pomiar tej definicji; odświeżenie go ukryje. */
+    const saveMeasurement = async (definition: MeasurementDefinition, values: MeasurementValue[], measuredAt: Date) => {
+        try {
+            await trackWrite(() => addMeasurementEntry(definition.id, values, measuredAt));
+        } catch (e) {
+            reportError(e);
+        }
+    };
+
     const takeAsNeeded = async (medicine: IMedicine, amount: number) => {
         if (amount <= 0 || amount > medicine.count) return;
         const takenAt = new Date();
@@ -220,6 +248,7 @@ function MainApp({ user, viewedUserId, onLogout, onUserChanged, onSwitchUser, on
 
     return (
         <UnitsProvider medicines={medicines}>
+        <MeasurementDefinitionsProvider>
             {showSpinner && (
                 <div
                     style={{
@@ -268,6 +297,8 @@ function MainApp({ user, viewedUserId, onLogout, onUserChanged, onSwitchUser, on
                                     prescriptionEntries={prescriptionsByMedicine}
                                     onSetRunningOut={(id, runningOut) => saveMedicine(id, { runningOut })}
                                     onOpenPrescriptions={() => setActiveTab(PRESCRIPTIONS_TAB)}
+                                    onSaveMeasurement={saveDueMeasurement}
+                                    onOpenMeasurements={() => setActiveTab('measurements')}
                                 />
                                 <MedicineListView
                                     key={medicineListKey}
@@ -296,6 +327,10 @@ function MainApp({ user, viewedUserId, onLogout, onUserChanged, onSwitchUser, on
                                         onPurchase={handlePrescriptionPurchase}
                                     />
                                 </Tab.Pane>
+                                {/* Montowana przy każdym wejściu - świeże wpisy (np. dodane na Status). */}
+                                <Tab.Pane eventKey="measurements" mountOnEnter unmountOnExit>
+                                    <MeasurementsView onScheduleChanged={refresh} />
+                                </Tab.Pane>
                                 {/* Montowany przy każdym wejściu w zakładkę, żeby pokazać świeże wpisy. */}
                                 <Tab.Pane eventKey="doseLog" mountOnEnter unmountOnExit>
                                     <DoseLogView />
@@ -303,17 +338,25 @@ function MainApp({ user, viewedUserId, onLogout, onUserChanged, onSwitchUser, on
                                 {user.isAdmin && (
                                     <Tab.Pane eventKey="users" mountOnEnter unmountOnExit>
                                         <UsersView currentUserId={user.id} onConnectionsChanged={onConnectionsChanged} />
+                                        <MeasurementDefinitionsAdmin />
                                     </Tab.Pane>
                                 )}
                             </Tab.Content>
                         </Col>
                     </Row>
                     <BottomNav ref={bottomNavRef} showUsers={user.isAdmin}>
-                        {activeTab === STATUS_TAB && <AsNeededPanel medicines={medicines} onTake={takeAsNeeded} />}
+                        {/* Status: „Dodaj pomiar” obok „Potwierdź lek doraźny”, oba po prawej (każdy tylko, gdy ma sens). */}
+                        {activeTab === STATUS_TAB && (
+                            <div className="d-flex justify-content-end gap-2">
+                                <AddMeasurementPanel onSave={saveMeasurement} />
+                                <AsNeededPanel medicines={medicines} onTake={takeAsNeeded} />
+                            </div>
+                        )}
                     </BottomNav>
                 </Tab.Container>
             </Container>
             </div>
+        </MeasurementDefinitionsProvider>
         </UnitsProvider>
     );
 }

@@ -164,6 +164,28 @@ button {
   }
 }
 
+/* Karta pomiaru (jeden wiersz): nazwa zajmuje miejsce „Pomiń” i pól z ilością, więc „Dodaj pomiar” ma tę samą
+   szerokość co „Potwierdź” w karcie dawki - na telefonie (pola 6rem albo 10.5rem bez opakowania + reszta po równo),
+   od tabletu (1 + 2.4 : 1). Przycisk sięga górnej krawędzi karty, więc zaokrąglony jest też u góry. */
+.overdue-dose-card .measurement-card-name {
+  flex: 1 1 calc(6rem + 1px);
+  min-width: 0;
+}
+
+.overdue-dose-card .measurement-card-name-summary {
+  flex-basis: 10.5rem;
+}
+
+@media (min-width: 768px) {
+  .overdue-dose-card .measurement-card-name {
+    flex: 3.4 1 0;
+  }
+}
+
+.measurement-card .overdue-dose-confirm > .overdue-dose-confirm-main {
+  border-top-right-radius: var(--bs-card-inner-border-radius);
+}
+
 /* Pomarańczowy (Bootstrap orange) - zapas na 4-7 dni. */
 .text-orange {
   color: #fd7e14 !important;

@@ -1,12 +1,12 @@
 import React, { forwardRef, ReactNode } from 'react';
 import Container from 'react-bootstrap/Container';
 import Nav from 'react-bootstrap/Nav';
-import { BsCalendarWeek, BsCardList, BsClockHistory, BsFileEarmarkMedical, BsPeople, BsPersonCheck } from 'react-icons/bs';
+import { BsClipboardData, BsCalendarWeek, BsCardList, BsClockHistory, BsFileEarmarkMedical, BsGear, BsPersonCheck } from 'react-icons/bs';
 
 interface BottomNavProps {
     /** Treść przyklejona do dołu ekranu nad przyciskami zakładek (np. przycisk „Potwierdź lek doraźny”). */
     children?: ReactNode;
-    /** Zakładka zarządzania kontami - tylko dla administratora. */
+    /** Zakładka „Ustawienia” (konta użytkowników, definicje pomiarów) - tylko dla administratora. */
     showUsers?: boolean;
 }
 
@@ -37,6 +37,11 @@ const BottomNav = forwardRef<HTMLDivElement, BottomNavProps>(({ children, showUs
                     </Nav.Link>
                 </Nav.Item>
                 <Nav.Item>
+                    <Nav.Link eventKey="measurements" className="bottom-nav-link">
+                        <BsClipboardData /> <span className="d-none d-md-inline">Pomiary</span>
+                    </Nav.Link>
+                </Nav.Item>
+                <Nav.Item>
                     <Nav.Link eventKey="doseLog" className="bottom-nav-link">
                         <BsClockHistory /> <span className="d-none d-md-inline">Historia</span>
                     </Nav.Link>
@@ -44,7 +49,7 @@ const BottomNav = forwardRef<HTMLDivElement, BottomNavProps>(({ children, showUs
                 {showUsers && (
                     <Nav.Item>
                         <Nav.Link eventKey="users" className="bottom-nav-link">
-                            <BsPeople /> <span className="d-none d-md-inline">Użytkownicy</span>
+                            <BsGear /> <span className="d-none d-md-inline">Ustawienia</span>
                         </Nav.Link>
                     </Nav.Item>
                 )}

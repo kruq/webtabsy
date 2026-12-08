@@ -5,6 +5,8 @@ import OverdueDoseGroup from '../models/OverdueDosesGroup';
 import { ApiError } from '../services/http';
 import { addMedicine, deleteMedicine, fetchMedicines, newMedicine, updateMedicine } from '../services/medicine.service';
 import { findOverdueDoses } from '../services/overdueDoses.service';
+import { fetchDueMeasurements } from '../services/measurement.service';
+import { withDueMeasurements } from '../utils/measurements';
 
 interface UseMedicinesResult {
     medicines: IMedicine[];
@@ -49,11 +51,20 @@ export function useMedicines(): UseMedicinesResult {
         if (writes.current.pending > 0) return;
         const startedAt = writes.current.version;
         try {
-            const [meds, groups] = await Promise.all([fetchMedicines(), findOverdueDoses()]);
+            // Zaplanowane na dziś pomiary trafiają do grup Statusu razem z dawkami (te same godziny = jedna grupa).
+            // Błąd pomiarów (np. starsze API bez nich) nie może zablokować leków i dawek - wtedy bez pomiarów.
+            const [meds, groups, due] = await Promise.all([
+                fetchMedicines(),
+                findOverdueDoses(),
+                fetchDueMeasurements().catch(e => {
+                    console.error('Nie udało się pobrać pomiarów', e);
+                    return [];
+                }),
+            ]);
             // W międzyczasie zaczął się albo skończył zapis - te dane mogą być sprzed niego.
             if (writes.current.pending > 0 || writes.current.version !== startedAt) return;
             setMedicines(meds);
-            setOverdueGroups(groups);
+            setOverdueGroups(withDueMeasurements(groups, due));
             setLoaded(true);
         } catch (e) {
             reportError(e);

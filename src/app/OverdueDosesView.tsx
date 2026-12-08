@@ -5,6 +5,8 @@ import Row from 'react-bootstrap/Row';
 import Tab from 'react-bootstrap/Tab';
 import { TfiAlert } from 'react-icons/tfi';
 import IMedicine from '../models/IMedicine';
+import { DueMeasurement, MeasurementValue } from '../models/Measurement';
+import MeasurementCard from '../measurement/MeasurementCard';
 import OverdueDose from '../models/OverdueDoses';
 import OverdueDoseGroup from '../models/OverdueDosesGroup';
 import moment from 'moment';
@@ -35,6 +37,9 @@ interface OverdueDosesViewProps {
     prescriptionEntries: Map<string, PrescriptionEntry[]>;
     onSetRunningOut: (medicineId: string, runningOut: boolean) => void;
     onOpenPrescriptions: () => void;
+    /** Wpis zaplanowanego pomiaru z karty w grupie. */
+    onSaveMeasurement: (measurement: DueMeasurement, values: MeasurementValue[], measuredAt: Date) => void;
+    onOpenMeasurements?: () => void;
 }
 
 /**
@@ -72,7 +77,7 @@ function ConfirmAllButton({ group, medicines, onConfirmAll }: {
 
 export default function OverdueDosesView({
     medicines, groups, purchaseDeadlines, onSkipDose, onConfirmDose, onOpenMedicine, onConfirmAll, showCurrentPackage,
-    prescriptionEntries, onSetRunningOut, onOpenPrescriptions,
+    prescriptionEntries, onSetRunningOut, onOpenPrescriptions, onSaveMeasurement, onOpenMeasurements,
 }: OverdueDosesViewProps) {
     const hasMedicines = medicines.length > 0;
     // Kreski z dniem tylko wtedy, gdy są dawki z więcej niż jednego dnia albo nie z dzisiaj.
@@ -128,6 +133,16 @@ export default function OverdueDosesView({
                                                 showCurrentPackage={showCurrentPackage}
                                                 prescriptionEntries={prescriptionEntries}
                                                 onSetRunningOut={onSetRunningOut}
+                                            />
+                                        ))}
+                                        {/* Pomiary z tej godziny - po dawkach. */}
+                                        {group.measurements.map(measurement => (
+                                            <MeasurementCard
+                                                key={`measurement-${measurement.slotId}`}
+                                                measurement={measurement}
+                                                onSave={onSaveMeasurement}
+                                                onOpenMeasurements={onOpenMeasurements}
+                                                showCurrentPackage={showCurrentPackage}
                                             />
                                         ))}
                                     </Col>
