@@ -4,6 +4,7 @@ import Button from 'react-bootstrap/Button';
 import { BsExclamationTriangle } from 'react-icons/bs';
 import IMedicine from '../models/IMedicine';
 import { getDaysText } from '../text.helpers';
+import { formatDate } from '../utils/dateFormat';
 import { lowStockMedicines, LowStockMedicine } from '../utils/lowStock';
 import { PrescriptionEntry, prescriptionSummary } from '../utils/prescriptionStatus';
 import { amountWithUnit } from '../utils/units';
@@ -17,12 +18,8 @@ interface LowStockPanelProps {
     onOpenPrescriptions: () => void;
 }
 
-function daysText(days: number): string {
-    return days === 0 ? 'wystarczy na dziś' : `wystarczy na ${getDaysText(days)}`;
-}
-
 /**
- * Kończące się leki (całość zapasu, nie opakowanie), wg tych samych progów co kolory pól z ilością na karcie dawki,
+ * Kończące się leki (całość zapasu, nie opakowanie); pod nazwą, wcięte - do kiedy wystarczy zapas, wg tych samych progów co kolory pól z ilością na karcie dawki,
  * plus leki doraźne (mniej niż 7 sztuk) i leki bez kontroli ilości oznaczone „Kończy się”. Pod lekiem - recepty na
  * niego zebrane w jedną informację (link do listy recept). Lek wymagający recepty, na który nie ma ważnej recepty,
  * ma „brak recepty” w tym samym wierszu co nazwa; lek bez recepty nie ma tej informacji.
@@ -33,12 +30,18 @@ export default function LowStockPanel({ medicines, prescriptionEntries, onOpenPr
     if (items.length === 0) return null;
     const urgent = items.some(i => i.level !== 'low');
 
-    const stockText = ({ medicine, days }: LowStockMedicine): string => {
+    // W wierszu z nazwą: „masz 10 tab.” (albo „brak tabletek” / „kończy się”).
+    const stockText = ({ medicine }: LowStockMedicine): string => {
         const unit = unitById(medicine.unitId);
         if (medicine.ignoreQuantity) return 'kończy się';
         if (medicine.count <= 0) return `brak ${unit.genitivePlural}`;
-        const left = `zostało ${amountWithUnit(medicine.count, unit)}`;
-        return days === undefined ? left : `${left}, ${daysText(days)}`;
+        return `masz ${amountWithUnit(medicine.count, unit)}`;
+    };
+
+    // Osobny, wcięty wiersz: „wystarczy do 12.12.26 (3 dni)”; bez prognozy (np. lek doraźny) - brak.
+    const untilText = ({ medicine, days, lastDay }: LowStockMedicine): string | undefined => {
+        if (medicine.ignoreQuantity || medicine.count <= 0 || days === undefined || !lastDay) return undefined;
+        return `wystarczy do ${formatDate(lastDay)} (${getDaysText(days)})`;
     };
 
     return (
@@ -49,11 +52,13 @@ export default function LowStockPanel({ medicines, prescriptionEntries, onOpenPr
             {items.map(item => {
                 const entries = prescriptionEntries.get(item.medicine.id) ?? [];
                 const missingPrescription = entries.length === 0 && !item.medicine.noPrescriptionNeeded;
+                const until = untilText(item);
                 return (
                     <div key={item.medicine.id} className="mb-1">
                         <small>
                             <strong>{item.medicine.name}</strong> — {stockText(item)}
                             {missingPrescription && ' · brak recepty'}
+                            {until && <div className="ms-3">{until}</div>}
                             {entries.length > 0 && (
                                 <div className="ms-3">
                                     {/* Przycisk-link do lewej; przycisk Bootstrapa ma własny rozmiar (1rem) - <small> wyrównuje go do wiersza. */}

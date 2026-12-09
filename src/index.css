@@ -44,6 +44,9 @@ dialog {
   min-width: 50vw;
 }
 
-input.form-control {
+/* Pola tekstowe i listy rozwijane tej samej wielkości (16px - mniejsza czcionka powoduje też powiększanie strony
+   przy wpisywaniu na iPhonie); bez tego lista obok pola była niższa. */
+input.form-control,
+select.form-select {
   font-size: 16px;
 }

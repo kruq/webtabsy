@@ -3,7 +3,7 @@ import IMedicine from '../models/IMedicine';
 import OverdueDose from '../models/OverdueDoses';
 import OverdueDoseGroup from '../models/OverdueDosesGroup';
 import { formatAmount, parseAmount } from '../utils/fraction';
-import { applyDoseAction, buildUnscheduledDoseLogEntry, confirmAllDoses, withDoseTimes, withSavedDose } from './doseActions';
+import { applyDoseAction, buildUnscheduledDoseLogEntry, confirmAllDoses, staleDoses, withDoseTimes, withSavedDose, withStaleDosesReset } from './doseActions';
 
 const AMOUNT = parseAmount('1 1/3') as number;
 const NEXT_DOSE_DATE = new Date('2026-08-09T08:00:00');
@@ -259,5 +259,33 @@ describe('withDoseTimes', () => {
 
         expect(result.map(d => [d.id, d.time])).toEqual([['b', '06:45'], ['a', '08:00']]);
         expect(result[0].nextDoseDate).toEqual(new Date(2026, 10, 25, 6, 45));
+    });
+});
+
+describe('staleDoses', () => {
+    const now = new Date(2026, 11, 10, 12, 0);
+    const daysAgo = (days: number) => new Date(2026, 11, 10 - days, 8, 0);
+    const at = (id: string, nextDoseDate: Date, numberOfDays: number): Dose =>
+        ({ id, time: '08:00', amount: 1, numberOfDays, nextDoseDate, endDate: null });
+
+    it('finds doses whose next date is older than today minus their interval', () => {
+        const doses = [
+            at('daily-yesterday', daysAgo(1), 1),
+            at('daily-2-days', daysAgo(2), 1),
+            at('weekly-7-days', daysAgo(7), 7),
+            at('weekly-8-days', daysAgo(8), 7),
+            at('future', daysAgo(-3), 1),
+        ];
+
+        expect(staleDoses(doses, now).map(d => d.id)).toEqual(['daily-2-days', 'weekly-8-days']);
+    });
+
+    it('resets only the stale doses to now', () => {
+        const doses = [at('stale', daysAgo(5), 1), at('current', daysAgo(0), 1)];
+
+        const reset = withStaleDosesReset(doses, now);
+
+        expect(reset[0].nextDoseDate).toBe(now);
+        expect(reset[1]).toBe(doses[1]);
     });
 });

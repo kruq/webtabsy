@@ -130,3 +130,28 @@ export function withSavedDose(doses: Dose[], dose: Dose): Dose[] {
     const others = doses.filter(d => d.id !== dose.id);
     return [...others, dose].sort((a, b) => (a.time > b.time ? 1 : -1));
 }
+
+function startOfDay(date: Date): Date {
+    const result = new Date(date.getTime());
+    result.setHours(0, 0, 0, 0);
+    return result;
+}
+
+/**
+ * Dawki, których data następnej dawki jest starsza niż dziś minus „co ile dni” - przy zakupie leku pytamy, czy
+ * zacząć je od dziś (np. lek się skończył i dawki przez kilka dni nie były brane).
+ */
+export function staleDoses(doses: Dose[], now: Date = new Date()): Dose[] {
+    const today = startOfDay(now);
+    return doses.filter(dose => {
+        const limit = new Date(today);
+        limit.setDate(limit.getDate() - (dose.numberOfDays > 0 ? dose.numberOfDays : 1));
+        return startOfDay(dose.nextDoseDate) < limit;
+    });
+}
+
+/** Zaległe dawki (staleDoses) zaczynają się od teraz; pozostałe bez zmian. */
+export function withStaleDosesReset(doses: Dose[], now: Date = new Date()): Dose[] {
+    const stale = new Set(staleDoses(doses, now));
+    return doses.map(d => (stale.has(d) ? { ...d, nextDoseDate: now } : d));
+}

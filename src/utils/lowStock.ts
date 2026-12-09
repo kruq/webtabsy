@@ -12,6 +12,8 @@ export interface LowStockMedicine {
     level: LowStockLevel;
     /** Na ile dni starcza zapas - tylko dla leków z planem dawkowania i zapasem > 0. */
     days?: number;
+    /** Do kiedy starcza zapas (ostatni dzień) - razem z days. */
+    lastDay?: Date;
 }
 
 const LEVEL_ORDER: Record<LowStockLevel, number> = { empty: 0, critical: 1, low: 2 };
@@ -27,7 +29,8 @@ function lowStockOf(medicine: IMedicine): LowStockMedicine | undefined {
     if (medicine.hideWhenEmpty || !hasActiveDoses(medicine)) return undefined;
     const level = stockLevel(medicine);
     if (level === 'ok') return undefined;
-    return { medicine, level, days: forecastStock(medicine)?.days };
+    const forecast = forecastStock(medicine);
+    return { medicine, level, days: forecast?.days, lastDay: forecast?.lastDay };
 }
 
 /** Kończące się leki: najpierw czerwone (brak, potem krótszy zapas), potem pomarańczowe; w obrębie poziomu wg nazwy. */

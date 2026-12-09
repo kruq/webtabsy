@@ -181,11 +181,12 @@ export default function DoseDialog({ visible, initialDose, isEdit, onSave, onCan
                 <Row>
                     <FormGroup as={Col}>
                         <Form.Label>Od kiedy:</Form.Label>
-                        <Form.Control type="date" value={formatYmd(draft.nextDoseDate)} onChange={handleStartDateChange} />
+                        {/* Zawsze napis (pusty zamiast undefined): pole niekontrolowane pokazywałoby datę wpisaną przy poprzedniej dawce. */}
+                        <Form.Control type="date" aria-label="Od kiedy" value={formatYmd(draft.nextDoseDate) ?? ''} onChange={handleStartDateChange} />
                     </FormGroup>
                     <FormGroup as={Col}>
                         <Form.Label>Do kiedy:</Form.Label>
-                        <Form.Control type="date" value={formatYmd(draft.endDate)} onChange={handleEndDateChange} />
+                        <Form.Control type="date" aria-label="Do kiedy" value={formatYmd(draft.endDate) ?? ''} onChange={handleEndDateChange} />
                     </FormGroup>
                 </Row>
                 <Row className="text-end">

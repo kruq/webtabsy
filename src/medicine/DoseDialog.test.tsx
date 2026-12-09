@@ -34,3 +34,18 @@ describe('DoseDialog - Co ile dni', () => {
         expect(save).toBeDisabled();
     });
 });
+
+describe('DoseDialog - Do kiedy', () => {
+    it('shows an empty end date for the next new dose instead of the one typed before', () => {
+        const { rerender } = render(<DoseDialog visible initialDose={dose} isEdit={false} onSave={jest.fn()} onCancel={jest.fn()} />);
+        const end = screen.getByLabelText('Do kiedy');
+        fireEvent.change(end, { target: { value: '2027-01-31' } });
+        expect(end).toHaveValue('2027-01-31');
+
+        // Okno zamknięte i otwarte dla kolejnej nowej dawki (bez daty końcowej).
+        rerender(<DoseDialog visible={false} initialDose={dose} isEdit={false} onSave={jest.fn()} onCancel={jest.fn()} />);
+        rerender(<DoseDialog visible initialDose={{ ...dose, id: 'next' }} isEdit={false} onSave={jest.fn()} onCancel={jest.fn()} />);
+
+        expect(screen.getByLabelText('Do kiedy')).toHaveValue('');
+    });
+});

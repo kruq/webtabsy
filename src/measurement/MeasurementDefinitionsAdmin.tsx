@@ -126,14 +126,27 @@ function DefinitionDialog({ definition, onClose, onSaved }: DefinitionDialogProp
                         />
                     </Form.Group>
                     <div className="text-accent mb-1">Wartości</div>
+                    {/* Wszystkie pola tego samego rozmiaru co „Nazwa pomiaru”; jednostka i typ po połowie wiersza,
+                        „Usuń” w nagłówku wartości, żeby nie zabierał im miejsca. */}
                     {draft.values.map((value, index) => (
                         <div key={value.key} className="border rounded p-2 mb-2">
-                            <Row className="g-2 align-items-end">
+                            {several && (
+                                <div className="d-flex align-items-center mb-1">
+                                    <small className="flex-grow-1 text-secondary">Wartość {index + 1}</small>
+                                    <Button
+                                        variant="link"
+                                        className="p-0 text-danger"
+                                        onClick={() => setDraft(prev => ({ ...prev, values: prev.values.filter(v => v.key !== value.key) }))}
+                                    >
+                                        Usuń
+                                    </Button>
+                                </div>
+                            )}
+                            <Row className="g-2">
                                 {several && (
                                     <Form.Group as={Col} xs={12} controlId={`measurement-value-name-${value.key}`}>
-                                        <Form.Label className="mb-0"><small>Nazwa wartości {index + 1}</small></Form.Label>
+                                        <Form.Label className="mb-0">Nazwa wartości {index + 1}</Form.Label>
                                         <Form.Control
-                                            size="sm"
                                             type="text"
                                             placeholder="np. Skurczowe"
                                             value={value.name ?? ''}
@@ -142,21 +155,18 @@ function DefinitionDialog({ definition, onClose, onSaved }: DefinitionDialogProp
                                         />
                                     </Form.Group>
                                 )}
-                                {/* Jednostka i typ - równej szerokości. */}
-                                <Form.Group as={Col} controlId={`measurement-value-unit-${value.key}`}>
-                                    <Form.Label className="mb-0"><small>Jednostka</small></Form.Label>
+                                <Form.Group as={Col} xs={6} controlId={`measurement-value-unit-${value.key}`}>
+                                    <Form.Label className="mb-0">Jednostka</Form.Label>
                                     <Form.Control
-                                        size="sm"
                                         type="text"
                                         placeholder="np. kg"
                                         value={value.unit}
                                         onChange={e => updateValue(value.key, { unit: e.target.value })}
                                     />
                                 </Form.Group>
-                                <Form.Group as={Col} controlId={`measurement-value-kind-${value.key}`}>
-                                    <Form.Label className="mb-0"><small>Typ</small></Form.Label>
+                                <Form.Group as={Col} xs={6} controlId={`measurement-value-kind-${value.key}`}>
+                                    <Form.Label className="mb-0">Typ</Form.Label>
                                     <Form.Select
-                                        size="sm"
                                         value={value.kind}
                                         onChange={e => updateValue(value.key, { kind: e.target.value as MeasurementValueKind })}
                                     >
@@ -165,17 +175,6 @@ function DefinitionDialog({ definition, onClose, onSaved }: DefinitionDialogProp
                                         ))}
                                     </Form.Select>
                                 </Form.Group>
-                                {several && (
-                                    <Col xs="auto">
-                                        <Button
-                                            size="sm"
-                                            variant="outline-danger"
-                                            onClick={() => setDraft(prev => ({ ...prev, values: prev.values.filter(v => v.key !== value.key) }))}
-                                        >
-                                            Usuń
-                                        </Button>
-                                    </Col>
-                                )}
                             </Row>
                         </div>
                     ))}

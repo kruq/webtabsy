@@ -8,7 +8,7 @@ import FormCheck from 'react-bootstrap/FormCheck';
 import Row from 'react-bootstrap/Row';
 import { v4 as Uuid } from 'uuid';
 import { LOW_STOCK_THRESHOLD } from '../constants';
-import { buildUnscheduledDoseLogEntry, withSavedDose } from '../app/doseActions';
+import { buildUnscheduledDoseLogEntry, staleDoses, withSavedDose, withStaleDosesReset } from '../app/doseActions';
 import Dose from '../models/Dose';
 import IMedicine from '../models/IMedicine';
 import IPurchase from '../models/IPurchase';
@@ -138,8 +138,9 @@ export default function MedicineCard(props: IMedicineProps) {
 
     const handleAddPurchase = async (purchase: NewPurchase) => {
         let newDoses = props.doses;
-        if (!ignoreQuantity && (!count || count === 0) && window.confirm('Czy chcesz zresetować następny dzień dawkowania?')) {
-            newDoses = props.doses.map(d => ({ ...d, nextDoseDate: new Date() }));
+        // Pytamy tylko, gdy są dawki zaległe o więcej niż swój odstęp; reset dotyczy tylko nich.
+        if (staleDoses(props.doses).length > 0 && window.confirm('Czy chcesz zresetować następny dzień dawkowania?')) {
+            newDoses = withStaleDosesReset(props.doses);
         }
         // Jeden wpis na zakup, z liczbą opakowań, ceną opakowania i ceną wszystkich.
         const packages = purchase.numberOfPackages ?? 0;

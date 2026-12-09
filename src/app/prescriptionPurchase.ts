@@ -3,6 +3,7 @@ import IMedicine from '../models/IMedicine';
 import IPurchase from '../models/IPurchase';
 import Prescription from '../models/Prescription';
 import { remainingPackages } from '../utils/prescriptionStatus';
+import { withStaleDosesReset } from './doseActions';
 
 export interface PrescriptionItemPurchase {
     itemId: string;
@@ -29,7 +30,7 @@ function pricePerPackage(totalPrice: number | undefined, packages: number): numb
  * Kilka pozycji z tym samym lekiem trafia do jednego, wspólnego stanu leku.
  * Lek z włączonym „Ignoruj kontrolę ilości” dostaje tylko zakupy (bez ilości), a jego ilość się nie zmienia.
  *
- * @param resetDosesFor id leków, którym ustawiamy następny dzień dawkowania na `now` (jak przy zwykłym kupowaniu,
+ * @param resetDosesFor id leków, których zaległym dawkom (staleDoses) ustawiamy następny dzień dawkowania na `now` (jak przy zwykłym kupowaniu,
  *   gdy lek się skończył).
  */
 export function applyPrescriptionPurchase(
@@ -75,7 +76,7 @@ export function applyPrescriptionPurchase(
     });
 
     const updatedMedicines = Array.from(touched.values()).map(m =>
-        resetDosesFor.has(m.id) ? { ...m, doses: m.doses.map(d => ({ ...d, nextDoseDate: now })) } : m,
+        resetDosesFor.has(m.id) ? { ...m, doses: withStaleDosesReset(m.doses, now) } : m,
     );
 
     return { prescription: { ...prescription, items }, medicines: updatedMedicines };

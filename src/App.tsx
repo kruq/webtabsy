@@ -15,7 +15,7 @@ import { useAuth } from './app/useAuth';
 import UsersView from './app/UsersView';
 import AsNeededPanel from './app/AsNeededPanel';
 import BottomNav from './app/BottomNav';
-import { applyDoseAction, buildUnscheduledDoseLogEntry, confirmAllDoses, withDoseTimes, withSavedDose } from './app/doseActions';
+import { applyDoseAction, buildUnscheduledDoseLogEntry, confirmAllDoses, staleDoses, withDoseTimes, withSavedDose } from './app/doseActions';
 import DoseLogView from './app/DoseLogView';
 import MedicineListView from './app/MedicineListView';
 import OverdueDosesView from './app/OverdueDosesView';
@@ -230,7 +230,7 @@ function MainApp({ user, viewedUserId, onLogout, onUserChanged, onSwitchUser, on
         const resetDosesFor = new Set<string>();
         for (const id of Array.from(medicineIds)) {
             const medicine = medicines.find(m => m.id === id);
-            if (medicine && !medicine.ignoreQuantity && !medicine.count && medicine.doses.length > 0
+            if (medicine && staleDoses(medicine.doses).length > 0
                 && window.confirm(`${medicine.name}: czy chcesz zresetować następny dzień dawkowania?`)) {
                 resetDosesFor.add(id);
             }
