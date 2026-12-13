@@ -140,6 +140,20 @@ describe('forecastStock', () => {
         expect(formatAmount(0.5)).toBe('1/2');
     });
 
+    it('follows a cycle: days on, break, days on', () => {
+        // 2 dni przyjmowania, 3 dni przerwy od dziś: dawki w dniach 0, 1, 5, 6, 10 ...; 4 tabletki - na dzień 10 brakuje.
+        const result = forecastStock(medicine(4, [dose({ recurrence: 'cycle', cycleOnDays: 2, cycleOffDays: 3, startDate: inDays(0, 0) })]));
+
+        expect(result?.days).toBe(9);
+    });
+
+    it('follows chosen weekdays', () => {
+        // Raz w tygodniu (dzisiejszy dzień tygodnia): 2 tabletki - dziś i za 7 dni, na dzień 14 brakuje.
+        const result = forecastStock(medicine(2, [dose({ recurrence: 'weekdays', weekdays: [today().getDay()] })]));
+
+        expect(result?.days).toBe(13);
+    });
+
     it('ignores doses with a non-positive amount instead of looping forever', () => {
         expect(forecastStock(medicine(10, [dose({ amount: 0 })]))).toBeUndefined();
     });

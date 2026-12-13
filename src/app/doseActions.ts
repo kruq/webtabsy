@@ -5,6 +5,7 @@ import OverdueDose from '../models/OverdueDoses';
 import OverdueDoseGroup from '../models/OverdueDosesGroup';
 import { subtractAmount } from '../utils/fraction';
 import { withTimeOfDay } from '../utils/time';
+import { addDays, nextDueOnOrAfter, nextDueAfter, previousDueBefore } from '../utils/recurrence';
 
 export type DoseAction = 'skip' | 'confirm';
 
@@ -14,12 +15,12 @@ export interface DoseActionResult {
     medicineToPersist: IMedicine | undefined;
 }
 
-function advanceNextDoseDate(currentDate: Date, time: string, numberOfDays: number): Date {
-    const result = new Date(currentDate.getTime());
-    const [hh, mm] = time.split(':');
-    result.setHours(parseInt(hh, 10), parseInt(mm, 10), 0, 0);
-    result.setDate(result.getDate() + numberOfDays);
-    return result;
+/** Następny dzień z dawką po dniu zapisanej daty (wg powtarzania; „co N dni” od tego dnia), o godzinie dawki. */
+function advanceNextDoseDate(dose: Dose): Date {
+    const next = nextDueAfter(dose, dose.nextDoseDate) ?? addDays(startOfDay(dose.nextDoseDate), dose.numberOfDays > 0 ? dose.numberOfDays : 1);
+    const [hh, mm] = dose.time.split(':');
+    next.setHours(parseInt(hh, 10), parseInt(mm, 10), 0, 0);
+    return next;
 }
 
 export function applyDoseAction(
@@ -36,10 +37,9 @@ export function applyDoseAction(
     const ignoreQuantity = Boolean(sourceMedicine.ignoreQuantity);
     if (action === 'confirm' && !ignoreQuantity && (takenAmount <= 0 || sourceMedicine.count < takenAmount)) return unchanged;
 
-    const days = dose.numberOfDays ?? 1;
     const updatedDoses = sourceMedicine.doses.map(d => {
         if (d.id !== dose.id) return d;
-        return { ...d, nextDoseDate: advanceNextDoseDate(d.nextDoseDate, d.time, days) };
+        return { ...d, nextDoseDate: advanceNextDoseDate(d) };
     });
     const decrement = action === 'confirm' && !ignoreQuantity ? takenAmount : 0;
     const updatedMedicine: IMedicine = {
@@ -138,20 +138,28 @@ function startOfDay(date: Date): Date {
 }
 
 /**
- * Dawki, których data następnej dawki jest starsza niż dziś minus „co ile dni” - przy zakupie leku pytamy, czy
- * zacząć je od dziś (np. lek się skończył i dawki przez kilka dni nie były brane).
+ * Dawki, które ominęły więcej niż jedno wystąpienie: ostatni dzień z dawką przed dziś jest późniejszy niż zapisana
+ * data (dla „co N dni” to data starsza niż dziś minus N). Przy zakupie leku pytamy, czy zacząć je od nowa
+ * (np. lek się skończył i dawki przez kilka dni nie były brane).
  */
 export function staleDoses(doses: Dose[], now: Date = new Date()): Dose[] {
     const today = startOfDay(now);
     return doses.filter(dose => {
-        const limit = new Date(today);
-        limit.setDate(limit.getDate() - (dose.numberOfDays > 0 ? dose.numberOfDays : 1));
-        return startOfDay(dose.nextDoseDate) < limit;
+        const next = startOfDay(dose.nextDoseDate);
+        const previous = previousDueBefore(dose, next, today);
+        return previous !== undefined && next < previous;
     });
 }
 
-/** Zaległe dawki (staleDoses) zaczynają się od teraz; pozostałe bez zmian. */
+/**
+ * Zaległe dawki (staleDoses) zaczynają się od nowa: „co N dni” od teraz, cykl i dni tygodnia od najbliższego dnia
+ * z dawką (w cyklu nie w przerwie); pozostałe bez zmian.
+ */
 export function withStaleDosesReset(doses: Dose[], now: Date = new Date()): Dose[] {
     const stale = new Set(staleDoses(doses, now));
-    return doses.map(d => (stale.has(d) ? { ...d, nextDoseDate: now } : d));
+    return doses.map(d => {
+        if (!stale.has(d)) return d;
+        const interval = (d.recurrence ?? 'interval') === 'interval';
+        return { ...d, nextDoseDate: interval ? now : nextDueOnOrAfter(d, now) ?? now };
+    });
 }

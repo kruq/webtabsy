@@ -258,6 +258,20 @@ dialog.schedule-time-dialog {
   max-width: calc(100vw - 2rem);
 }
 
+/* Okno dawki z powtarzaniem i końcem - wyższe, więc jak okno leku: od góry ekranu, przewijane. */
+dialog.dose-dialog {
+  top: 5vh;
+  bottom: auto;
+  max-height: 90vh;
+  overflow-y: auto;
+  max-width: calc(100vw - 2rem);
+}
+
+/* Przyciski dni tygodnia równej szerokości (pn ... nd). */
+.dose-dialog .dose-weekday {
+  min-width: 2.5rem;
+}
+
 /* Okno edycji leku jest wyższe niż pozostałe: zaczyna się od góry ekranu i przewija, gdy się nie mieści
    (domyślnie dialog stoi dolną krawędzią na 40vh od dołu, więc wysoki wychodziłby poza ekran). */
 dialog.medicine-dialog {

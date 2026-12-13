@@ -33,11 +33,17 @@ interface MeasurementsViewProps {
 
 /** Godzina harmonogramu jako „dawka” bez ilości - to samo okno i ta sama lista co przy lekach. */
 function slotAsDose(slot: MeasurementSlot): Dose {
-    return { id: slot.id, time: slot.time, amount: 1, numberOfDays: slot.numberOfDays, nextDoseDate: slot.nextDate, endDate: slot.endDate };
+    return {
+        id: slot.id, time: slot.time, amount: 1, numberOfDays: slot.numberOfDays, nextDoseDate: slot.nextDate, endDate: slot.endDate,
+        recurrence: slot.recurrence, cycleOnDays: slot.cycleOnDays, cycleOffDays: slot.cycleOffDays, weekdays: slot.weekdays, startDate: slot.startDate,
+    };
 }
 
 function doseAsSlot(dose: Dose): MeasurementSlot {
-    return { id: dose.id, time: dose.time, numberOfDays: dose.numberOfDays, nextDate: dose.nextDoseDate, endDate: dose.endDate };
+    return {
+        id: dose.id, time: dose.time, numberOfDays: dose.numberOfDays, nextDate: dose.nextDoseDate, endDate: dose.endDate,
+        recurrence: dose.recurrence, cycleOnDays: dose.cycleOnDays, cycleOffDays: dose.cycleOffDays, weekdays: dose.weekdays, startDate: dose.startDate,
+    };
 }
 
 function newSlot(): Dose {

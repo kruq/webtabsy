@@ -1,3 +1,5 @@
+import { RecurrenceKind } from '../utils/recurrence';
+
 /** Typ liczby wartości pomiaru. */
 export type MeasurementValueKind = 'integer' | 'decimal';
 
@@ -23,6 +25,12 @@ export interface MeasurementSlot {
     numberOfDays: number;
     nextDate: Date;
     endDate: Date | null;
+    /** Powtarzanie jak przy dawkach (utils/recurrence). */
+    recurrence?: RecurrenceKind | null;
+    cycleOnDays?: number | null;
+    cycleOffDays?: number | null;
+    weekdays?: number[] | null;
+    startDate?: Date | null;
 }
 
 /** Harmonogram pomiaru użytkownika - jeden na definicję. */

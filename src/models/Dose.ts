@@ -1,4 +1,5 @@
 import IDoseDTO from "../services/IDoseDTO";
+import { RecurrenceKind } from "../utils/recurrence";
 
 export default class Dose {
     id: string;
@@ -7,6 +8,13 @@ export default class Dose {
     nextDoseDate: Date;
     endDate: Date | null;
     numberOfDays: number;
+    /** Powtarzanie (brak = co numberOfDays dni) - zob. utils/recurrence. */
+    recurrence?: RecurrenceKind | null;
+    cycleOnDays?: number | null;
+    cycleOffDays?: number | null;
+    weekdays?: number[] | null;
+    /** „Od kiedy” - kotwica cyklu; brak w dawkach sprzed cykli. */
+    startDate?: Date | null;
 
     constructor(id: string,
         time: string,
@@ -23,13 +31,19 @@ export default class Dose {
     }
 
     public static fromDTO(dtoObj: IDoseDTO) {
-        return new Dose(
+        const dose = new Dose(
             dtoObj.id,
             dtoObj.time,
             dtoObj.amount,
             dtoObj.numberOfDays,
             new Date(dtoObj.nextDoseDate.toString()),
             (dtoObj.endDate && new Date(dtoObj.endDate?.toString())) || null
-        )
+        );
+        dose.recurrence = dtoObj.recurrence ?? null;
+        dose.cycleOnDays = dtoObj.cycleOnDays ?? null;
+        dose.cycleOffDays = dtoObj.cycleOffDays ?? null;
+        dose.weekdays = dtoObj.weekdays ?? null;
+        dose.startDate = dtoObj.startDate ? new Date(dtoObj.startDate) : null;
+        return dose;
     }
 }

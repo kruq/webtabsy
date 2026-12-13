@@ -1,6 +1,7 @@
 import IMedicine from '../models/IMedicine';
 import Dose from '../models/Dose';
 import { roundAmount, subtractAmount } from './fraction';
+import { isDueOn } from './recurrence';
 
 const ZERO_TOLERANCE = 1e-6;
 
@@ -42,12 +43,14 @@ function daysFromToday(today: Date, date: Date): number {
 }
 
 interface Schedule {
+    dose: Dose;
     amount: number;
     /** Pierwszy dzień (licząc od dziś), w którym dawka jest przyjmowana. */
     firstDay: number;
+    /** Data tego dnia - od niej liczy się „co N dni”. */
+    firstDate: Date;
     /** Ostatni dzień, w którym dawka jest przyjmowana; undefined = bez końca. */
     lastDay: number | undefined;
-    interval: number;
 }
 
 function toSchedule(dose: Dose, today: Date): Schedule | undefined {
@@ -59,15 +62,20 @@ function toSchedule(dose: Dose, today: Date): Schedule | undefined {
     const lastDay = dose.endDate ? daysFromToday(today, dose.endDate) : undefined;
     if (lastDay !== undefined && lastDay < firstDay) return undefined;
 
-    return { amount, firstDay, lastDay, interval: dose.numberOfDays > 0 ? dose.numberOfDays : 1 };
+    const firstDate = new Date(today.getTime());
+    firstDate.setDate(firstDate.getDate() + firstDay);
+    return { dose, amount, firstDay, firstDate, lastDay };
 }
 
-function amountDueOn(schedules: Schedule[], day: number): number {
+/** Ilość na dany dzień: pierwsza (zaległa albo najbliższa) dawka zawsze, kolejne wg powtarzania dawki. */
+function amountDueOn(schedules: Schedule[], today: Date, day: number): number {
     return schedules.reduce((total, s) => {
         if (day < s.firstDay) return total;
         if (s.lastDay !== undefined && day > s.lastDay) return total;
-        if ((day - s.firstDay) % s.interval !== 0) return total;
-        return total + s.amount;
+        if (day === s.firstDay) return total + s.amount;
+        const date = new Date(today.getTime());
+        date.setDate(date.getDate() + day);
+        return isDueOn(s.dose, s.firstDate, date) ? total + s.amount : total;
     }, 0);
 }
 
@@ -94,7 +102,7 @@ export function forecastStock(medicine: IMedicine): StockForecast | undefined {
     let ranOut = false;
 
     for (let day = 0; day <= horizon; day++) {
-        const due = amountDueOn(schedules, day);
+        const due = amountDueOn(schedules, today, day);
         if (due === 0) continue;
         if (remaining - due < -ZERO_TOLERANCE) {
             // Lek trzeba mieć dopiero na tę dawkę, więc zapas starcza do dnia przed nią.

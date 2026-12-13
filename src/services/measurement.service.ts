@@ -8,11 +8,11 @@ const MEASUREMENTS_URL = API_HOST + '/measurement';
 const ENTRIES_URL = API_HOST + '/measurementEntry';
 
 type Dto<T, K extends keyof T> = Omit<T, K> & { [P in K]: string };
-type SlotDTO = Omit<MeasurementSlot, 'nextDate' | 'endDate'> & { nextDate: string; endDate: string | null };
+type SlotDTO = Omit<MeasurementSlot, 'nextDate' | 'endDate' | 'startDate'> & { nextDate: string; endDate: string | null; startDate?: string | null };
 type MeasurementDTO = Omit<Measurement, 'slots'> & { slots: SlotDTO[] };
 
 function slotFromDTO(s: SlotDTO): MeasurementSlot {
-    return { ...s, nextDate: new Date(s.nextDate), endDate: s.endDate ? new Date(s.endDate) : null };
+    return { ...s, nextDate: new Date(s.nextDate), endDate: s.endDate ? new Date(s.endDate) : null, startDate: s.startDate ? new Date(s.startDate) : null };
 }
 
 function measurementFromDTO(m: MeasurementDTO): Measurement {

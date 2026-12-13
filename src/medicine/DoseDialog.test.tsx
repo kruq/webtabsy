@@ -35,17 +35,70 @@ describe('DoseDialog - Co ile dni', () => {
     });
 });
 
-describe('DoseDialog - Do kiedy', () => {
-    it('shows an empty end date for the next new dose instead of the one typed before', () => {
+describe('DoseDialog - Koniec', () => {
+    it('starts the next new dose without an end, even after a date was chosen for the previous one', () => {
         const { rerender } = render(<DoseDialog visible initialDose={dose} isEdit={false} onSave={jest.fn()} onCancel={jest.fn()} />);
-        const end = screen.getByLabelText('Do kiedy');
-        fireEvent.change(end, { target: { value: '2027-01-31' } });
-        expect(end).toHaveValue('2027-01-31');
+        fireEvent.change(screen.getByLabelText('Koniec'), { target: { value: 'date' } });
+        fireEvent.change(screen.getByLabelText('Do kiedy'), { target: { value: '2027-01-31' } });
+        expect(screen.getByLabelText('Do kiedy')).toHaveValue('2027-01-31');
 
-        // Okno zamknięte i otwarte dla kolejnej nowej dawki (bez daty końcowej).
         rerender(<DoseDialog visible={false} initialDose={dose} isEdit={false} onSave={jest.fn()} onCancel={jest.fn()} />);
         rerender(<DoseDialog visible initialDose={{ ...dose, id: 'next' }} isEdit={false} onSave={jest.fn()} onCancel={jest.fn()} />);
 
-        expect(screen.getByLabelText('Do kiedy')).toHaveValue('');
+        expect(screen.getByLabelText('Koniec')).toHaveValue('none');
+        expect(screen.queryByLabelText('Do kiedy')).toBeNull();
+    });
+
+    it('turns "for N days" into an end date counted from the start', async () => {
+        const onSave = jest.fn();
+        render(<DoseDialog visible initialDose={dose} isEdit={false} onSave={onSave} onCancel={jest.fn()} />);
+        fireEvent.change(screen.getByLabelText('Od kiedy'), { target: { value: '2030-03-01' } });
+        fireEvent.change(screen.getByLabelText('Koniec'), { target: { value: 'days' } });
+        fireEvent.change(screen.getByLabelText('Liczba dni'), { target: { value: '30' } });
+        expect(screen.getByText('do 30.03.30')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Dodaj dawkę' }));
+
+        await waitFor(() => expect(onSave).toHaveBeenCalled());
+        const saved = onSave.mock.calls[0][0];
+        expect(saved.startDate).toEqual(new Date(2030, 2, 1));
+        expect(saved.endDate.getDate()).toBe(30);
+        expect(saved.endDate.getMonth()).toBe(2);
+    });
+});
+
+describe('DoseDialog - Powtarzanie', () => {
+    it('saves a cycle and starts on the first day of it', async () => {
+        const onSave = jest.fn();
+        render(<DoseDialog visible initialDose={dose} isEdit={false} onSave={onSave} onCancel={jest.fn()} />);
+        fireEvent.change(screen.getByLabelText('Od kiedy'), { target: { value: '2030-03-01' } });
+        fireEvent.change(screen.getByLabelText('Powtarzanie'), { target: { value: 'cycle' } });
+        fireEvent.change(screen.getByLabelText('Dni przyjmowania'), { target: { value: '21' } });
+        fireEvent.change(screen.getByLabelText('Dni przerwy'), { target: { value: '7' } });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Dodaj dawkę' }));
+
+        await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+            recurrence: 'cycle', cycleOnDays: 21, cycleOffDays: 7, weekdays: null,
+        })));
+        expect(onSave.mock.calls[0][0].nextDoseDate).toEqual(new Date(2030, 2, 1, 8, 0));
+    });
+
+    it('needs at least one weekday and starts on the first chosen one', async () => {
+        const onSave = jest.fn();
+        render(<DoseDialog visible initialDose={dose} isEdit={false} onSave={onSave} onCancel={jest.fn()} />);
+        // 1 marca 2030 to piątek - pierwszy wtorek to 5 marca.
+        fireEvent.change(screen.getByLabelText('Od kiedy'), { target: { value: '2030-03-01' } });
+        fireEvent.change(screen.getByLabelText('Powtarzanie'), { target: { value: 'weekdays' } });
+        const save = screen.getByRole('button', { name: 'Dodaj dawkę' });
+        expect(save).toBeDisabled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'cz' }));
+        fireEvent.click(screen.getByRole('button', { name: 'wt' }));
+        expect(screen.getByRole('button', { name: 'wt' })).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.click(save);
+
+        await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ recurrence: 'weekdays', weekdays: [2, 4] })));
+        expect(onSave.mock.calls[0][0].nextDoseDate).toEqual(new Date(2030, 2, 5, 8, 0));
     });
 });

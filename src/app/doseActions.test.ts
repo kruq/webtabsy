@@ -289,3 +289,25 @@ describe('staleDoses', () => {
         expect(reset[1]).toBe(doses[1]);
     });
 });
+
+describe('stale doses with a cycle', () => {
+    // Cykl 2 dni przyjmowania / 3 dni przerwy od 1 marca 2030: dni z dawką 1, 2, 6, 7, 11, 12 ...
+    const cycleDose = (nextDay: number): Dose => ({
+        id: 'c', time: '08:00', amount: 1, numberOfDays: 1, endDate: null,
+        recurrence: 'cycle', cycleOnDays: 2, cycleOffDays: 3, startDate: new Date(2030, 2, 1),
+        nextDoseDate: new Date(2030, 2, nextDay, 8, 0),
+    });
+    const now = new Date(2030, 2, 9, 12, 0);
+
+    it('is stale only when more than one occurrence was missed', () => {
+        expect(staleDoses([cycleDose(7)], now)).toEqual([]);
+        expect(staleDoses([cycleDose(2)], now).map(d => d.id)).toEqual(['c']);
+    });
+
+    it('restarts on the next day of the cycle, not in the break', () => {
+        const [reset] = withStaleDosesReset([cycleDose(2)], now);
+
+        expect(reset.nextDoseDate).toEqual(new Date(2030, 2, 11));
+    });
+});
+

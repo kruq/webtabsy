@@ -7,7 +7,8 @@ import _ from 'lodash';
 import { MS_PER_DAY, SCHEDULE_WINDOW_DAYS } from './constants';
 import Dose from './models/Dose';
 import IMedicine from './models/IMedicine';
-import { getDateText, getDaysText } from './text.helpers';
+import { getDateText } from './text.helpers';
+import { recurrenceText } from './utils/recurrence';
 import EmptyState from './app/EmptyState';
 import DoseDialog from './medicine/DoseDialog';
 import ScheduleTimeDialog from './app/ScheduleTimeDialog';
@@ -106,7 +107,7 @@ export default function Schedule({ medicines, onSaveDose, onSaveTime }: ISchedul
                                                     </Button>
                                                 </Col>
                                                 <Col md={4} sm={4} xs={6} className="text-start text-sm-end">
-                                                    <small>co {getDaysText(entry.dose.numberOfDays)}</small>
+                                                    <small>{recurrenceText(entry.dose)}</small>
                                                 </Col>
                                                 <Col md={4} sm={12} xs={6} className="text-end">
                                                     <small>następny {getDateText(entry.dose.nextDoseDate)}</small>
