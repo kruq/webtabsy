@@ -53,7 +53,9 @@ export default function AppHeader({
     }, [justUpdated]);
 
     return (
-        <Container fluid className="sticky-top p-3" style={{ backgroundColor: '#fafafc' }}>
+        // z-index wyżej niż przyklejony pasek wyszukiwania na liście leków (sticky-top = 1020, a jest później
+        // w dokumencie) - inaczej rozwinięte menu profilu chowało się pod nim. Niżej niż okna dialogowe (1035+).
+        <Container fluid className="sticky-top p-3" style={{ backgroundColor: '#fafafc', zIndex: 1025 }}>
             <Row>
                 <Col>
                     <Alert
